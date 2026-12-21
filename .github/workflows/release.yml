@@ -1,0 +1,89 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    env:
+      HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORG_ID != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable MSVC toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Run self-test and RAM shred canary drill
+        shell: pwsh
+        run: |
+          .\target\release\passage-burner.exe --self-test
+          .\target\release\passage-burner.exe --drill-shred
+
+      - name: Upload unsigned binary artifact (SignPath-compatible)
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: passage-burner-unsigned-windows-x64
+          path: target/release/passage-burner.exe
+          if-no-files-found: error
+
+      - name: Sign binary with SignPath Foundation (when configured)
+        id: signpath
+        if: ${{ env.HAS_SIGNPATH == 'true' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
+          project-slug: passage-burner
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-artifact
+
+      - name: Package release zip and SHA-256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/tools | Out-Null
+          $signedExe = "signed-artifact/passage-burner.exe"
+          if (Test-Path $signedExe) {
+            Copy-Item $signedExe dist/passage-burner.exe -Force
+            Write-Output "SIGNED=true" >> $env:GITHUB_ENV
+          } else {
+            Copy-Item target/release/passage-burner.exe dist/passage-burner.exe -Force
+            Write-Output "SIGNED=false" >> $env:GITHUB_ENV
+          }
+          Copy-Item README.md, PROVENANCE.md, LICENSE-MIT, LICENSE-APACHE dist/ -Force
+          Copy-Item tools/verify_shred.py dist/tools/ -Force
+          $zipName = "passage-burner-windows-x64.zip"
+          Compress-Archive -Path dist/* -DestinationPath $zipName -Force
+          $exeHash = (Get-FileHash dist/passage-burner.exe -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash $zipName -Algorithm SHA256).Hash.ToLower()
+          "$exeHash  passage-burner.exe`n$zipHash  $zipName" | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            passage-burner-windows-x64.zip
+            SHA256SUMS.txt
+          body: |
+            Automated Windows x64 build from GitHub-hosted `windows-latest` runner.
+            - Verified `cargo test --locked`, `--self-test`, and `--drill-shred` (4 copies -> 0 after Shred).
+            - Authenticode signed via SignPath: `${{ env.SIGNED }}`.
+            - Check `SHA256SUMS.txt` to verify file integrity.

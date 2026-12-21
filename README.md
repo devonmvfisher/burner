@@ -68,3 +68,7 @@ python tools\verify_shred.py ZEBRA-QUARTZ-9914
 ## License
 
 Dual-licensed under MIT or Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`).
+
+## Windows Smart App Control Note
+
+Prebuilt Windows binaries are produced on GitHub-hosted runners with `SHA256SUMS.txt` via `.github/workflows/release.yml`. Until a public code-signing certificate is active (SignPath Foundation application pending or Azure Artifact Signing), Windows 11 Smart App Control in Enforcement mode may block unsigned executables (including locally compiled `cargo test` binaries) with error `4551`. On Windows 11 Pro, you can test inside Windows Sandbox without changing host security settings.
