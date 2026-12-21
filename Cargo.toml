@@ -1,0 +1,23 @@
+[package]
+name = "passage-burner"
+version = "0.13.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Devon Fisher"]
+description = "Standalone RAM-only burner chat client for local LLMs (llama-server, Ollama, LM Studio) with zero-on-free memory wiping, capture hiding, private clipboard, vision, jailed tools, and verifiable Shred."
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0" }
+ureq = { version = "2.12", features = ["json"] }
+zeroize = { version = "1.9" }
+raw-window-handle = { version = "0.6" }
+base64 = "0.22"
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+image = { version = "0.25", default-features = false, features = ["png", "bmp", "jpeg", "gif"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
