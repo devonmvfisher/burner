@@ -2,7 +2,7 @@
 
 A standalone native Windows chat client for local LLMs (`llama-server`, Ollama, LM Studio) built for one job: ask sensitive questions, paste screenshots, or drop private CSV/JSON/text files into a local model, then wipe the conversation from RAM, the clipboard, and the server KV cache when you are done.
 
-It has no account, no cloud backend, no telemetry, and no database. It runs as a single native Rust window and talks only to the local model endpoint you choose.
+It has no account, no cloud backend, no telemetry, and no database. It runs as a single native Rust window and, by default, talks only to the local model endpoint you choose. If you configure a LAN or HTTPS endpoint, prompts and attachments go there.
 
 ## What makes it different from a "Temporary Chat" button
 
@@ -19,16 +19,16 @@ Passage Burner enforces six mechanical guards:
 
 ## Built-in capabilities
 
-- **Zero-config local auto-detect:** Launches straight into any running `llama-server` (`:8080`), Ollama (`:11434`), or LM Studio (`:1234`), reads available models from `/v1/models` and live context size from `/props`, and shows a setup card if no local server is running yet. You can also enter any local or LAN OpenAI-compatible URL.
+- **Zero-config local auto-detect:** Launches straight into any running `llama-server` (`:8080`), Ollama (`:11434`), or LM Studio (`:1234`), reads available models from `/v1/models` and live context size from `/props`, and shows a setup card if no local server is running yet. You can also enter any OpenAI-compatible URL. Keep it on localhost or a trusted LAN for a strictly local setup.
 - **Vision and RAM lightbox:** Paste screenshots with `Ctrl+V` or drop PNG/JPG/GIF/BMP files. Images are verified by magic bytes, rendered from RAM-only thumbnails, and wiped on Shred. Screen capture is explicit-click only.
 - **Markdown, edit/retry, and code blocks:** Renders headings, bold, inline code, lists, collapsible reasoning traces, and recessed code blocks with one-click private copy.
 - **Optional jailed folder tools:** Grants file tools strictly inside one folder you pick, with `Ask` / `Auto` / `Plan` permissions and a RAM-only Undo stack.
 - **Voice and dictation:** Local dictation via Windows voice typing or offline SAPI 5, plus optional read-aloud through the local Windows speech synthesizer. Speech text is passed over piped stdin so replies do not appear in process command lines.
-- **Optional local media/Whisper endpoints:** Optional local speech-to-text and image endpoint URLs under `Settings -> Models & Server -> Advanced local endpoints`. They are blank by default.
+- **Optional media/Whisper endpoints:** Optional speech-to-text and image endpoint URLs under `Settings -> Models & Server -> Advanced local endpoints`. They are blank by default. Use a loopback or trusted LAN URL to keep media on your network; an HTTPS URL sends it to that host.
 - **Optional environment variables:**
   - `PASSAGE_BURNER_URL`: startup server URL
   - `PASSAGE_BURNER_KEY` / `PASSAGE_BURNER_KEY_FILE`: optional Bearer token or key file path
-  - `PASSAGE_BURNER_WHISPER_URL` / `PASSAGE_BURNER_IMAGE_URL`: optional local speech/image server URLs
+  - `PASSAGE_BURNER_WHISPER_URL` / `PASSAGE_BURNER_IMAGE_URL`: optional speech/image server URLs
   - `PASSAGE_BURNER_MODELS_HOOK`: optional external model-manager script (`-Action list` / `-Action switch -ModelId <id>`)
 
 ## Honest threat model (what this does NOT protect)
@@ -37,6 +37,7 @@ Passage Burner enforces six mechanical guards:
 - Prompt bytes still resident inside your local model server's process RAM (`llama-server`, Ollama, or LM Studio) until you restart that server process. Calling `/slots/0?action=erase` clears KV slot state, not every heap copy inside the server. For maximum hygiene, restart your local model server after Shred.
 - Windows voice typing (`Win+H`) uses Windows speech settings. For fully offline voice, use `Offline SAPI 5` dictation or a local Whisper server.
 - Text you paste into another application, or a third-party clipboard manager that ignores Windows clipboard exclusion formats.
+- If you point chat, speech, or image settings at a LAN or HTTPS host, prompts, audio, or images leave your PC for that host. Auth keys are only sent to the matching configured chat endpoint, and localhost port discovery sends no key.
 - Physical cold-boot attacks or kernel/admin spyware already running on your machine.
 
 ## Quickstart
@@ -45,7 +46,7 @@ Passage Burner enforces six mechanical guards:
    - Ollama (`http://127.0.0.1:11434`)
    - LM Studio (`http://127.0.0.1:1234`)
    - `llama-server` (`http://127.0.0.1:8080`)
-2. Build, test, and run from source on Windows with Rust installed:
+2. Build, test, and run from source on Windows with the Rust MSVC toolchain and Visual Studio C++ build tools installed:
 
 ```powershell
 cargo test
